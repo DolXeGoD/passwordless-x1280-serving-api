@@ -199,20 +199,39 @@ curl -X GET "http://localhost:8080/api/passwordless/result?userId=user123&sessio
 ```json
 {
   "result": true,
-  "msg": "Authentication pending",
+  "msg": "OK.",
   "code": "000.0",
   "data": {
-    "auth": "N",
+    "auth": "W",
     "userId": "user123",
-    "hash": null
+    "hash": "c0e004e56dca558b..."
   }
 }
 ```
 
+**Response (Expired - 유효 시간 경과)**
+```json
+{
+  "result": false,
+  "msg": "unknown server error.:no transaction error",
+  "code": "000.1",
+  "data": null
+}
+```
+
 **Response Fields**
-- **data.auth** (string): 인증 상태 ("Y": 인증 완료, "N": 대기 중, "C": 취소됨)
+- **data.auth** (string): 인증 상태
+  - `"Y"`: 인증 완료. **이 값일 때만 로그인 성공으로 처리하세요.**
+  - `"C"`: 취소됨. 폴링을 멈추고 실패로 처리하세요.
+  - 그 외 (`"W"` 등): 승인 대기 중. 계속 폴링하세요. 실제 대기 응답은 `"W"`로 옵니다.
 - **data.userId** (string): 사용자 ID
-- **data.hash** (string): 인증 해시값 (인증 완료 시에만 제공)
+- **data.hash** (string): 인증 해시값
+
+> **주의: `hash`로 성공 여부를 판단하지 마세요**
+>
+> `hash`는 승인 대기(`"W"`) 상태에서도 값이 채워져 옵니다. `hash`가 있다고 성공으로 처리하면 사용자가 앱에서 승인하기 전에 로그인이 통과됩니다. 성공 여부는 반드시 `data.auth == "Y"`로만 판단하세요.
+>
+> 로그인 요청의 유효 시간(`term`, 현재 60초)이 지나면 위 Expired 응답이 옵니다. 이 경우 시간초과로 처리하세요.
 
 ---
 
