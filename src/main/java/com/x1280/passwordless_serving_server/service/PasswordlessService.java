@@ -1,9 +1,11 @@
 package com.x1280.passwordless_serving_server.service;
 
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.x1280.passwordless_serving_server.constant.PasswordlessApiUrl;
 import com.x1280.passwordless_serving_server.dto.response.*;
 import com.x1280.passwordless_serving_server.util.AESUtil;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
@@ -11,12 +13,15 @@ import org.springframework.web.client.RestClient;
 
 import java.util.UUID;
 
+@Slf4j
 @Service
 public class PasswordlessService {
 
     private final RestClient restClient;
     private final String serverKey;
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    // 인증서버가 응답에 필드를 추가해도 파싱이 깨지지 않도록 모르는 필드는 무시한다.
+    private final ObjectMapper objectMapper = new ObjectMapper()
+            .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
 
     public PasswordlessService(@Value("${x1280.baseUrl}") String baseUrl,
                                @Value("${x1280.serverKey}") String serverKey) {
@@ -90,6 +95,12 @@ public class PasswordlessService {
                 return ApiResponse.error("Token not found in response");
             }
             String encryptedToken = tokenResponse.getData().getToken();
+
+            // iv에 값이 들어오기 시작하면 인증서버의 암호화 방식이 바뀐 것이므로 복호화 로직을 갱신해야 한다.
+            String iv = tokenResponse.getData().getIv();
+            if (iv != null && !iv.isEmpty()) {
+                log.warn("X1280 getTokenForOneTime returned non-empty iv; decryption still uses server key as IV");
+            }
 
             // 2. Decrypt Token
             String decryptedToken = AESUtil.decryptAES(encryptedToken, serverKey);
