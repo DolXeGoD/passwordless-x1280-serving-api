@@ -153,6 +153,14 @@ curl -X POST "http://localhost:8080/api/passwordless/login-trigger?userId=user12
 - **data.userId** (string): 사용자 ID
 - **data.sessionId** (string): 세션 ID (결과 확인용)
 
+> **참고: `iv` 필드 (사용하지 않음)**
+>
+> 서빙 API는 이 요청을 처리하면서 X1280 서버의 `getTokenForOneTime`을 호출합니다. X1280 서버 1.1.6부터 이 응답에 `iv` 필드가 추가되었습니다.
+>
+> - `iv`는 서빙 API 내부에서만 받으며, **위 응답에는 포함되지 않습니다.** 클라이언트에서 다룰 값이 아닙니다.
+> - 현재 X1280 서버는 빈 문자열(`""`)을 보내며, 일회용 토큰 복호화는 기존처럼 서버 키를 IV로 사용합니다.
+> - 값이 채워져 오면 서빙 API가 경고 로그를 남깁니다. 이 경우 서빙 API의 복호화 로직을 갱신해야 합니다.
+
 ---
 
 ### 4. Check Result (인증 결과 확인)
